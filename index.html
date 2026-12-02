@@ -738,7 +738,12 @@ async function lrFind(){if(cur<0)return toast('Elige una canción primero');if(!
   p.textContent=((r.plainLyrics||r.syncedLyrics.replace(/\[[^\]]*\]/g,'')).split('\n').map(z=>z.trim()).filter(Boolean).slice(0,2).join(' / '));b.append(a,m,p);
   b.onclick=()=>{S.meta[t.key]=Object.assign({},S.meta[t.key]||{t:t.t,a:t.a},{l:r.syncedLyrics||r.plainLyrics});sv();$('#lr').hidden=true;if(L[cur]&&L[cur].key==t.key)show();toast('Letra agregada')};$('#lr_l').append(b)})}
 $('#lq').onclick=lrFind;$('#lr_x').onclick=()=>{LQN++;$('#lr').hidden=true};
-const VER='1.7.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+
+/* v1.8: puente con la app de Android (APK) */
+const NAT=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.SonService:null;let natT;
+function natSync(){if(!NAT)return;clearTimeout(natT);const t=L[cur];if(!A.paused&&t){const x=T(t);NAT.start({title:x.t||'SON PLAYER',artist:x.a||''}).catch(()=>{})}else natT=setTimeout(()=>{if(A.paused)NAT.stop().catch(()=>{})},2500)}
+if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(e,natSync))}
+const VER='1.8.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);

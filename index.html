@@ -246,7 +246,7 @@ body.hm #toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 <div id="mini" hidden><div id="mbar"><i id="mfill"></i></div><button class="mo" id="mo" aria-label="Abrir reproductor"><img id="mimg" alt="" hidden><span class="mph" id="mph">♪</span><span class="mt"><b id="mti"></b><small id="mar"></small></span></button><button class="b" id="mpp" aria-label="Reproducir o pausar">▶</button><button class="b" id="mnx" aria-label="Siguiente">⏭</button><button class="b" id="mq" aria-label="Cola">≡<span id="mqn" hidden>0</span></button></div>
 <div id="selbar" hidden><div class="sr"><b id="sa_c">0 seleccionadas</b><button class="b" id="sa_all">TODAS</button><button class="b" id="sa_x" aria-label="Salir de la selección">✕</button></div><div class="sa"><button class="b" id="sa_nx">SIGUIENTE</button><button class="b" id="sa_q">COLA</button><button class="b" id="sa_ls">LISTA</button><button class="b" id="sa_dl">ELIMINAR</button></div></div>
 </div></div>
-<div class="ov" id="mn" hidden onclick="if(event.target==this)this.hidden=true"><div class="box dlg" style="display:grid;gap:10px"><div class="t" id="coins" style="font-size:28px"></div><button class="b big" onclick="fi.click()">+ AGREGAR MÚSICA</button><button class="b" onclick="addFolder()">📁 AGREGAR CARPETA</button><button class="b" onclick="mn.hidden=true;go('p')">REPRODUCTOR</button><button class="b" onclick="openQ()">COLA</button><button class="b" onclick="mn.hidden=true;go('s')">TIENDA</button><button class="b" onclick="mn.hidden=true;go('c')">AJUSTES</button><button class="b" onclick="mn.hidden=true">CERRAR</button></div></div>
+<div class="ov" id="mn" hidden onclick="if(event.target==this)this.hidden=true"><div class="box dlg" style="display:grid;gap:10px"><div class="t" id="coins" style="font-size:28px"></div><button class="b big" onclick="fi.click()">+ AGREGAR MÚSICA</button><button class="b" onclick="addFolder()">📁 AGREGAR CARPETA</button><button class="b" id="mscan" onclick="natScan()" hidden>📱 ESCANEAR EL TELÉFONO</button><button class="b" onclick="mn.hidden=true;go('p')">REPRODUCTOR</button><button class="b" onclick="openQ()">COLA</button><button class="b" onclick="mn.hidden=true;go('s')">TIENDA</button><button class="b" onclick="mn.hidden=true;go('c')">AJUSTES</button><button class="b" onclick="mn.hidden=true">CERRAR</button></div></div>
 
 <div class="ov" id="dg" hidden><div class="box dlg"><div class="t" style="font-size:26px">EDITAR CANCIÓN</div>
  <label>Título<input id="et"></label>
@@ -289,7 +289,7 @@ function keep(t){try{caches.open('son-temas').then(c=>[t.m].concat(t.assets||[])
 async function loadCat(){try{const r=await fetch('temas.json',{cache:'no-cache'});if(!r.ok)return;const j=await r.json();CAT=j.temas||[];CATM=j.mascotas||[];try{localStorage.setItem('cat',JSON.stringify(CAT));localStorage.setItem('catm',JSON.stringify(CATM))}catch(e){}
  (S.ow||[]).forEach(id=>{const c=CAT.find(t=>t.id==id);if(c&&!S.ot.some(t=>t.id==id)){S.ot.push(JSON.parse(JSON.stringify(c)));keep(c)}});sv();mergeTH();theme();shop();if(VW=='f')renderProfile()}catch(e){}}
 const M0=$('#mas').getAttribute('src');
-let S=Object.assign({coins:0,sec:0,meta:{},fv:{},pc:{},pl:[],md:0,ow:[],tid:'',ot:[],so:'add',sk:1,ax:[],bgi:'',bga:30,q:[],tt:0,bd:[],fr:[],mc:''},ld('sp',{}));S.cfg=Object.assign({},PRE[0][1],{glow:false,gl:'#ff3bd4',mas:false},S.cfg);if(!S.mi){S.cfg.mas=false;S.mi=1}
+let S=Object.assign({coins:0,sec:0,meta:{},fv:{},pc:{},pl:[],md:0,ow:[],tid:'',ot:[],so:'add',sk:1,ax:[],bgi:'',bga:30,ns:0,nx:{},q:[],tt:0,bd:[],fr:[],mc:''},ld('sp',{}));S.cfg=Object.assign({},PRE[0][1],{glow:false,gl:'#ff3bd4',mas:false},S.cfg);if(!S.mi){S.cfg.mas=false;S.mi=1}
 S.pf=Object.assign({id:'',n:'',u:'',av:'',fr:'ink',fa:[]},S.pf);if(!S.pf.id)S.pf.id=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const sv=()=>{try{localStorage.setItem('sp',JSON.stringify(S))}catch(e){toast('No hay espacio para guardar')}};
 function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2200)}
@@ -306,7 +306,7 @@ const T=t=>{const m=S.meta[t.key]||{};return{t:m.t||t.t,a:m.a||t.a,al:m.al||t.al
 let DB;const idb=()=>DB||(DB=new Promise((ok,no)=>{const r=indexedDB.open('sonplayer',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('songs'))d.createObjectStore('songs',{keyPath:'key'});if(!d.objectStoreNames.contains('dirs'))d.createObjectStore('dirs',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
 const tx=async(m,f)=>{const d=await idb();return new Promise((ok,no)=>{const q=f(d.transaction('songs',m).objectStore('songs'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
 const txd=async(m,f)=>{const d=await idb();return new Promise((ok,no)=>{const q=f(d.transaction('dirs',m).objectStore('dirs'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
-const mk=r=>({key:r.key,t:r.t,a:r.a,al:r.al,c:r.cb?URL.createObjectURL(r.cb):r.c,u:URL.createObjectURL(r.blob),z:r.blob.size,h:r.h,r});
+const mk=r=>({key:r.key,t:r.t,a:r.a,al:r.al,c:r.cb?URL.createObjectURL(r.cb):r.c,u:r.blob?URL.createObjectURL(r.blob):natUrl(r.p),z:r.blob?r.blob.size:r.z,h:r.h,r});
 const fp=async b=>{try{const n=b.size,s=65536,m=n>>1,buf=await new Blob([b.slice(0,s),b.slice(Math.max(0,m-s/2),m+s/2),b.slice(Math.max(0,n-s))]).arrayBuffer();return n+'-'+[...new Uint8Array(await crypto.subtle.digest('SHA-1',buf))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return null}};
 async function sethash(t){t.h=await fp(t.r.blob);if(t.h){t.r.h=t.h;try{await tx('readwrite',s=>s.put(t.r))}catch(e){}}}
 function hd(b,cb){const i=new Image,u=URL.createObjectURL(b);i.onload=()=>{URL.revokeObjectURL(u);const m=Math.max(i.width,i.height);if(m<=1200)return cb(b);const k=1200/m,c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(x=>cb(x||b),'image/jpeg',.92)};i.onerror=()=>{URL.revokeObjectURL(u);cb(null)};i.src=u}
@@ -337,7 +337,7 @@ async function rescan(){let ds=[];try{ds=await txd('readonly',s=>s.getAll())}cat
  let all=[];for(const x of ok)all=all.concat(await scanDir(x.h));const nf=fresh(all);if(!nf.length)return toast('No hay canciones nuevas');addFiles(nf)}
 /* completar álbum y carátulas de canciones ya importadas */
 let RF=0;async function refreshMeta(man){if(RF)return;RF=1;if(man)toast('Actualizando datos de las canciones…');let n=0,c=0;
- for(const t of L){const r=t.r;if(r.al!==undefined&&(r.cb||r.cx))continue;const nc=!!r.cb||!!r.cx,g=await tags(r.blob,nc);let ch=0;
+ for(const t of L){const r=t.r;if(r.p)continue;if(r.al!==undefined&&(r.cb||r.cx))continue;const nc=!!r.cb||!!r.cx,g=await tags(r.blob,nc);let ch=0;
   if(r.al===undefined){r.al=g.al||'';t.al=r.al;ch=1;n++}
   if(!nc){r.cx=1;ch=1;if(g.cb){r.cb=g.cb;t.c=URL.createObjectURL(g.cb);c++}}
   if(ch)try{await tx('readwrite',s=>s.put(r))}catch(e){}
@@ -498,7 +498,7 @@ $('#sa_dl').onclick=async e=>{const ks=selKeys();if(!ks.length)return toast('Eli
  if(!s&&V=='fav'){ks.forEach(k=>delete S.fv[k]);sv();exitSel();return toast('Quitadas de favoritas')}
  const b=e.currentTarget;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='¿SEGURO?';clearTimeout(b.tm);b.tm=setTimeout(selUI,3000);return}
  exitSel(1);await removeSongs(ks);toast(ks.length==1?'Canción eliminada':ks.length+' canciones eliminadas')};
-async function removeSongs(keys){const ks=new Set(keys),ct=L[cur],hit=ct&&ks.has(ct.key);
+async function removeSongs(keys){const ks=new Set(keys),ct=L[cur],hit=ct&&ks.has(ct.key);L.forEach(t=>{if(ks.has(t.key)&&t.r.p)S.nx[t.key]=1});
  for(const k of keys){try{await tx('readwrite',s=>s.delete(k))}catch(e){}}
  L.filter(t=>ks.has(t.key)).forEach(t=>{try{URL.revokeObjectURL(t.u)}catch(e){}});
  L=L.filter(t=>!ks.has(t.key));keys.forEach(k=>{delete S.meta[k];delete S.fv[k];delete S.pc[k]});
@@ -743,7 +743,30 @@ $('#lq').onclick=lrFind;$('#lr_x').onclick=()=>{LQN++;$('#lr').hidden=true};
 const NAT=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.SonService:null;let natT;
 function natSync(){if(!NAT)return;clearTimeout(natT);const t=L[cur];if(!A.paused&&t){const x=T(t);NAT.start({title:x.t||'SON PLAYER',artist:x.a||''}).catch(()=>{})}else natT=setTimeout(()=>{if(A.paused)NAT.stop().catch(()=>{})},2500)}
 if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(e,natSync))}
-const VER='1.8.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+
+/* v1.9: escanear la música del teléfono (solo en la app de Android) */
+function natUrl(p){return Capacitor.convertFileSrc('file://'+p.split('/').map(encodeURIComponent).join('/'))}
+let NSC=0,NCV=0;
+async function natScan(auto){if(!NAT||NSC)return;NSC=1;if(!auto){mn.hidden=true;toast('Buscando música en tu teléfono…')}S.ns=1;
+ try{const r=await NAT.scan({silent:!!auto});
+  if(r.denied){if(!auto)toast('Sin permiso para leer tu música. Actívalo en Ajustes del teléfono → Apps → SON PLAYER → Permisos');sv();NSC=0;return}
+  const ss=(r.songs||[]).filter(x=>x.path&&x.size&&AUD.test(x.name||'')&&(!S.sk||x.size>=1000000)),seen=new Set(),have=new Set(L.map(t=>t.key));let add=0;
+  const un=x=>!x||/^<unknown>$/i.test(x);
+  for(const x of ss){const key=x.name+x.size;seen.add(key);if(have.has(key)||S.nx[key])continue;
+   const base=x.name.replace(/\.[^.]+$/,'');let pt=base,pa='Artista desconocido';const k=base.indexOf(' - ');if(k>0){pa=base.slice(0,k);pt=base.slice(k+3)}
+   const rec={key,t:(!un(x.title)&&x.title!=base)?x.title:pt,a:un(x.artist)?pa:x.artist,al:un(x.album)?'':x.album,cx:0,c:null,cb:null,h:null,o:Date.now()+L.length,p:x.path,z:x.size};
+   try{await tx('readwrite',q=>q.put(rec))}catch(e){}
+   L.push(mk(rec));have.add(key);add++;if(cur<0){play(0);A.pause()}
+   if(add%40==0){list();toast('Agregando… '+add)}}
+  let gone=0;if(seen.size){const ks=L.filter(t=>t.r.p&&!seen.has(t.key)).map(t=>t.key);if(ks.length){await removeSongs(ks);ks.forEach(q=>delete S.nx[q]);gone=ks.length}}
+  sv();list();if(add||gone||!auto)toast(add?'Listo · '+add+(add==1?' canción nueva':' canciones nuevas')+(gone?' · '+gone+' ya no existían':''):gone?gone+' canciones ya no existían y se quitaron':'No hay canciones nuevas');
+  NSC=0;natCovers()}catch(e){NSC=0;if(!auto)toast('No se pudo escanear el teléfono')}}
+async function natCovers(){if(!NAT||NCV)return;NCV=1;let c=0;
+ for(const t of L.slice()){const r=t.r;if(!r.p||r.cx||r.cb)continue;
+  try{const g=await NAT.cover({path:r.p});r.cx=1;if(g&&g.data){const b=await(await fetch('data:image/jpeg;base64,'+g.data)).blob(),hb=await new Promise(ok=>hd(b,ok));if(hb){r.cb=hb;t.c=URL.createObjectURL(hb);c++}}await tx('readwrite',q=>q.put(r))}catch(e){}
+  if(c&&c%30==0)list();await new Promise(z=>setTimeout(z,15))}
+ NCV=0;if(c){list();if(L[cur])show()}}
+const VER='1.9.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);
@@ -759,5 +782,5 @@ mergeTH();loadCat();theme();coins();shop();cfgUI();eqUI();if(S.eq.on)eqApply();b
  try{const rs=(await tx('readonly',s=>s.getAll())).sort((a,b)=>a.o-b.o);L=rs.map(mk);
   const k=S.last?L.findIndex(t=>t.key==S.last.key):-1;
   if(k>=0){cur=k;A.src=L[k].u;A.addEventListener('loadedmetadata',()=>{A.currentTime=S.last.t||0},{once:true});show()}}catch(e){}
- list();setTimeout(()=>{if(L.length)refreshMeta(false)},2500)})();
+ list();setTimeout(()=>{if(L.length)refreshMeta(false)},2500);if(NAT){$('#mscan').hidden=false;setTimeout(()=>natScan(!!S.ns),1500)}})();
 </script></body></html>

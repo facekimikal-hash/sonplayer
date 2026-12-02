@@ -22,7 +22,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
+      - name: Aceptar licencias del Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
 
       - name: Preparar archivos web
         run: |
@@ -249,3 +251,4 @@ jobs:
           name: SON PLAYER APK #${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           files: SonPlayer.apk
+          

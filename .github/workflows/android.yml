@@ -1,0 +1,251 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Preparar archivos web
+        run: |
+          mkdir -p www
+          cp index.html sw.js manifest.json temas.json www/
+          cp *.png *.jpg www/ 2>/dev/null || true
+
+      - name: Instalar Capacitor y crear proyecto Android
+        run: |
+          npm init -y >/dev/null
+          npm install @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.sonplayer.app",
+            "appName": "SON PLAYER",
+            "webDir": "www",
+            "backgroundColor": "#f1f1f4"
+          }
+          EOF
+          npx cap add android
+
+      - name: Servicio de reproducción en segundo plano (nativo)
+        run: |
+          D=android/app/src/main/java/com/sonplayer/app
+          cat > $D/SonPlugin.java <<'EOF'
+          package com.sonplayer.app;
+
+          import android.content.Intent;
+          import android.os.Build;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "SonService")
+          public class SonPlugin extends Plugin {
+            @PluginMethod
+            public void start(PluginCall call) {
+              String t = call.getString("title", "SON PLAYER");
+              String a = call.getString("artist", "");
+              try {
+                if (SonService.instance != null) {
+                  SonService.instance.update(t, a);
+                } else {
+                  Intent i = new Intent(getContext(), SonService.class);
+                  i.putExtra("title", t);
+                  i.putExtra("artist", a);
+                  if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i);
+                  else getContext().startService(i);
+                }
+              } catch (Exception e) { }
+              call.resolve();
+            }
+
+            @PluginMethod
+            public void stop(PluginCall call) {
+              try { getContext().stopService(new Intent(getContext(), SonService.class)); } catch (Exception e) { }
+              call.resolve();
+            }
+          }
+          EOF
+          cat > $D/SonService.java <<'EOF'
+          package com.sonplayer.app;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+
+          public class SonService extends Service {
+            static final String CH = "son_play";
+            static SonService instance;
+            PowerManager.WakeLock wl;
+
+            @Override public IBinder onBind(Intent i) { return null; }
+
+            Notification build(String t, String a) {
+              int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+              Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+              PendingIntent po = PendingIntent.getActivity(this, 0, open, fl);
+              Intent st = new Intent(this, SonService.class).setAction("STOP");
+              PendingIntent ps = PendingIntent.getService(this, 1, st, fl);
+              Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
+              b.setSmallIcon(android.R.drawable.ic_media_play)
+               .setContentTitle(t == null || t.isEmpty() ? "SON PLAYER" : t)
+               .setContentText(a == null ? "" : a)
+               .setContentIntent(po)
+               .setOngoing(true)
+               .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cerrar", ps);
+              return b.build();
+            }
+
+            void update(String t, String a) {
+              NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+              nm.notify(1, build(t, a));
+            }
+
+            @Override public int onStartCommand(Intent in, int f, int id) {
+              if (in != null && "STOP".equals(in.getAction())) {
+                stopForeground(true);
+                stopSelf();
+                android.os.Process.killProcess(android.os.Process.myPid());
+                return START_NOT_STICKY;
+              }
+              instance = this;
+              NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+              if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CH, "Reproducción", NotificationManager.IMPORTANCE_LOW));
+              String t = in != null ? in.getStringExtra("title") : null;
+              String a = in != null ? in.getStringExtra("artist") : null;
+              Notification n = build(t, a);
+              if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+              else startForeground(1, n);
+              if (wl == null) {
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "son:play");
+                wl.acquire();
+              }
+              return START_NOT_STICKY;
+            }
+
+            @Override public void onTaskRemoved(Intent rootIntent) {
+              stopForeground(true);
+              stopSelf();
+              super.onTaskRemoved(rootIntent);
+            }
+
+            @Override public void onDestroy() {
+              instance = null;
+              if (wl != null && wl.isHeld()) wl.release();
+              wl = null;
+              super.onDestroy();
+            }
+          }
+          EOF
+          cat > $D/MainActivity.java <<'EOF'
+          package com.sonplayer.app;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(SonPlugin.class);
+              super.onCreate(savedInstanceState);
+              if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+              }
+              try { getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Exception e) { }
+            }
+
+            void keep() {
+              try {
+                WebView w = getBridge().getWebView();
+                w.onResume();
+                w.resumeTimers();
+              } catch (Exception e) { }
+            }
+
+            @Override public void onPause() { super.onPause(); keep(); }
+            @Override public void onStop() { super.onStop(); keep(); }
+          }
+          EOF
+
+      - name: Permisos, servicio, iconos y versión
+        run: |
+          pip install pillow >/dev/null
+          python3 - <<'PY'
+          import shutil
+          from PIL import Image
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          perms = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'POST_NOTIFICATIONS', 'WAKE_LOCK', 'CAMERA']
+          add = ''.join('<uses-permission android:name="android.permission.%s" />\n    ' % x for x in perms)
+          add += '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    '
+          s = s.replace('<application', add + '<application', 1)
+          s = s.replace('</application>', '<service android:name=".SonService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          r = 'android/app/src/main/res'
+          shutil.rmtree(r + '/mipmap-anydpi-v26', ignore_errors=True)
+          im = Image.open('icon-maskable.png').convert('RGBA')
+          for d, sz in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
+              x = im.resize((sz, sz), Image.LANCZOS)
+              for n in ('ic_launcher', 'ic_launcher_round'):
+                  x.save('%s/mipmap-%s/%s.png' % (r, d, n))
+          PY
+          VER=$(grep -o "const VER='[0-9.]*'" index.html | grep -o "[0-9][0-9.]*")
+          sed -i "s/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
+          npx cap sync android
+
+      - name: Llave de firma fija (para poder actualizar sin desinstalar)
+        run: |
+          mkdir -p ~/.android
+          echo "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" | base64 -d > ~/.android/debug.keystore
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../SonPlayer.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SonPlayer-apk
+          path: SonPlayer.apk
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: SON PLAYER APK #${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: SonPlayer.apk

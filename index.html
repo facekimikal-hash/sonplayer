@@ -746,27 +746,27 @@ if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(
 
 /* v1.9: escanear la música del teléfono (solo en la app de Android) */
 function natUrl(p){return Capacitor.convertFileSrc('file://'+p.split('/').map(encodeURIComponent).join('/'))}
-let NSC=0,NCV=0;
-async function natScan(auto){if(!NAT||NSC)return;NSC=1;if(!auto){mn.hidden=true;toast('Buscando música en tu teléfono…')}S.ns=1;
- try{const r=await NAT.scan({silent:!!auto});
+let NSC=0,NCV=0,ST='';const em=e=>String(e&&(e.message||e.errorMessage)||e).slice(0,160);
+async function natScan(auto){if(!NAT||NSC)return;NSC=1;if(!auto){mn.hidden=true;toast('Buscando música en tu teléfono…')}S.ns=1;ST='permiso';let PE='';
+ try{if(typeof NAT.scan!='function')throw new Error('la app no tiene el escáner (reinstala el APK nuevo)');const r=await NAT.scan({silent:!!auto});ST='lista';
   if(r.denied){if(!auto)toast('Sin permiso para leer tu música. Actívalo en Ajustes del teléfono → Apps → SON PLAYER → Permisos');sv();NSC=0;return}
   const ss=(r.songs||[]).filter(x=>x.path&&x.size&&AUD.test(x.name||'')&&(!S.sk||x.size>=1000000)),seen=new Set(),have=new Set(L.map(t=>t.key));let add=0;
   const un=x=>!x||/^<unknown>$/i.test(x);
   for(const x of ss){const key=x.name+x.size;seen.add(key);if(have.has(key)||S.nx[key])continue;
-   const base=x.name.replace(/\.[^.]+$/,'');let pt=base,pa='Artista desconocido';const k=base.indexOf(' - ');if(k>0){pa=base.slice(0,k);pt=base.slice(k+3)}
+   try{const base=x.name.replace(/\.[^.]+$/,'');let pt=base,pa='Artista desconocido';const k=base.indexOf(' - ');if(k>0){pa=base.slice(0,k);pt=base.slice(k+3)}
    const rec={key,t:(!un(x.title)&&x.title!=base)?x.title:pt,a:un(x.artist)?pa:x.artist,al:un(x.album)?'':x.album,cx:0,c:null,cb:null,h:null,o:Date.now()+L.length,p:x.path,z:x.size};
    try{await tx('readwrite',q=>q.put(rec))}catch(e){}
    L.push(mk(rec));have.add(key);add++;if(cur<0){play(0);A.pause()}
-   if(add%40==0){list();toast('Agregando… '+add)}}
-  let gone=0;if(seen.size){const ks=L.filter(t=>t.r.p&&!seen.has(t.key)).map(t=>t.key);if(ks.length){await removeSongs(ks);ks.forEach(q=>delete S.nx[q]);gone=ks.length}}
-  sv();list();if(add||gone||!auto)toast(add?'Listo · '+add+(add==1?' canción nueva':' canciones nuevas')+(gone?' · '+gone+' ya no existían':''):gone?gone+' canciones ya no existían y se quitaron':'No hay canciones nuevas');
-  NSC=0;natCovers()}catch(e){NSC=0;if(!auto)toast('No se pudo escanear el teléfono')}}
+   if(add%40==0){list();toast('Agregando… '+add)}}catch(e){PE=PE||em(e)}}
+  ST='limpieza';let gone=0;if(seen.size){const ks=L.filter(t=>t.r.p&&!seen.has(t.key)).map(t=>t.key);if(ks.length){await removeSongs(ks);ks.forEach(q=>delete S.nx[q]);gone=ks.length}}
+  sv();list();if(add||gone||!auto)toast(add?'Listo · '+add+(add==1?' canción nueva':' canciones nuevas')+(gone?' · '+gone+' ya no existían':''):gone?gone+' canciones ya no existían y se quitaron':(ss.length?'No hay canciones nuevas':'No encontré música en el teléfono')+(PE?' · error: '+PE:''));
+  NSC=0;natCovers()}catch(e){NSC=0;if(!auto)toast('No se pudo escanear ('+ST+'): '+em(e))}}
 async function natCovers(){if(!NAT||NCV)return;NCV=1;let c=0;
  for(const t of L.slice()){const r=t.r;if(!r.p||r.cx||r.cb)continue;
   try{const g=await NAT.cover({path:r.p});r.cx=1;if(g&&g.data){const b=await(await fetch('data:image/jpeg;base64,'+g.data)).blob(),hb=await new Promise(ok=>hd(b,ok));if(hb){r.cb=hb;t.c=URL.createObjectURL(hb);c++}}await tx('readwrite',q=>q.put(r))}catch(e){}
   if(c&&c%30==0)list();await new Promise(z=>setTimeout(z,15))}
  NCV=0;if(c){list();if(L[cur])show()}}
-const VER='1.9.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+const VER='1.9.1';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);

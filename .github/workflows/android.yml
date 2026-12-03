@@ -263,6 +263,103 @@ jobs:
             }
           }
           EOF
+          cat > $D/RangeClient.java <<'EOF'
+          package com.sonplayer.app;
+
+          import android.net.Uri;
+          import android.webkit.MimeTypeMap;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebView;
+          import com.getcapacitor.Bridge;
+          import com.getcapacitor.BridgeWebViewClient;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.IOException;
+          import java.io.InputStream;
+          import java.util.HashMap;
+          import java.util.Map;
+
+          public class RangeClient extends BridgeWebViewClient {
+            public RangeClient(Bridge bridge) {
+              super(bridge);
+            }
+
+            static class Lim extends InputStream {
+              final FileInputStream in;
+              long left;
+
+              Lim(FileInputStream in, long start, long len) throws IOException {
+                this.in = in;
+                in.getChannel().position(start);
+                this.left = len;
+              }
+
+              @Override public int read() throws IOException {
+                if (left <= 0) return -1;
+                int r = in.read();
+                if (r >= 0) left--;
+                return r;
+              }
+
+              @Override public int read(byte[] b, int o, int l) throws IOException {
+                if (left <= 0) return -1;
+                int r = in.read(b, o, (int) Math.min((long) l, left));
+                if (r > 0) left -= r;
+                return r;
+              }
+
+              @Override public void close() throws IOException {
+                in.close();
+              }
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+              try {
+                Uri u = req.getUrl();
+                String p = u.getPath();
+                if (p != null && p.startsWith("/_capacitor_file_/")) {
+                  File f = new File(p.substring("/_capacitor_file_".length()));
+                  if (f.isFile() && f.canRead()) {
+                    long len = f.length();
+                    long s = 0;
+                    long en = len - 1;
+                    boolean part = false;
+                    String rg = req.getRequestHeaders().get("Range");
+                    if (rg == null) rg = req.getRequestHeaders().get("range");
+                    if (rg != null && rg.startsWith("bytes=")) {
+                      String[] a = rg.substring(6).split(",")[0].trim().split("-", -1);
+                      if (a[0].isEmpty()) {
+                        s = Math.max(0, len - Long.parseLong(a[1]));
+                      } else {
+                        s = Long.parseLong(a[0]);
+                        if (a.length > 1 && !a[1].isEmpty()) en = Math.min(len - 1, Long.parseLong(a[1]));
+                      }
+                      part = true;
+                    }
+                    Map<String, String> h = new HashMap<>();
+                    h.put("Accept-Ranges", "bytes");
+                    if (s >= len || en < s) {
+                      h.put("Content-Range", "bytes */" + len);
+                      return new WebResourceResponse("audio/mpeg", null, 416, "Range Not Satisfiable", h, new java.io.ByteArrayInputStream(new byte[0]));
+                    }
+                    String name = f.getName().toLowerCase();
+                    int d = name.lastIndexOf('.');
+                    String mime = d >= 0 ? MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(d + 1)) : null;
+                    if (mime == null) mime = "audio/mpeg";
+                    h.put("Content-Length", String.valueOf(en - s + 1));
+                    if (part) h.put("Content-Range", "bytes " + s + "-" + en + "/" + len);
+                    InputStream is = new Lim(new FileInputStream(f), s, en - s + 1);
+                    return new WebResourceResponse(mime, null, part ? 206 : 200, part ? "Partial Content" : "OK", h, is);
+                  }
+                }
+              } catch (Exception ex) {
+              }
+              return super.shouldInterceptRequest(view, req);
+            }
+          }
+          EOF
           cat > $D/MainActivity.java <<'EOF'
           package com.sonplayer.app;
 
@@ -284,6 +381,7 @@ jobs:
                 ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
               }
               try { getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Exception e) { }
+              try { getBridge().getWebView().setWebViewClient(new RangeClient(getBridge())); } catch (Exception e) { }
             }
 
             void keep() {
@@ -329,25 +427,4 @@ jobs:
       - name: Llave de firma fija (para poder actualizar sin desinstalar)
         run: |
           mkdir -p ~/.android
-          echo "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" | base64 -d > ~/.android/debug.keystore
-
-      - name: Compilar APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../SonPlayer.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SonPlayer-apk
-          path: SonPlayer.apk
-
-      - name: Publicar en Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: apk-${{ github.run_number }}
-          name: SON PLAYER APK #${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          files: SonPlayer.apk
-          
+          echo "MIIKZgIBAzCCChAGCSqGSIb3DQEHAaCCCgEEggn9MIIJ+TCCBcAGCSqGSIb3DQEHAaCCBbEEggWtMIIFqTCCBaUGCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFI6qS+1IpEK1KrejU71DhS0++CbhAgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQ78757BMPsRXwZK+3zcvEfwSCBNBA+GExD6Jp7zIMVe9L7mVE7YIJv/W/5XOqXlvuGmLwqyX5R1hhFR2xJp66AtUDllmQo5FjURVFbmclUm3fmf+ltH9hJ6DlTOxhATd1iutvcfDh2wyQUxxoDjadz526yZxpcu5SKEPoCkPJNTnMftZjomLL6Vo6Cd9KeOIb0HPg534ql6uCa5d6M+n1jhDj+l8+3FVEBmeHv6wi6EZyuelp2bJHTcVlAyFp532xSNFK8XtT7DdOUCTesSffgcda/+Ymjsaduxz80GyD3QK+HnMohqUw4gOW3FNE/JDqewh977Zo0N6brswqrUcBxDRvvkguEN8fPX/RYDtSw0UemEhObKq4hbVQl8DDYIq2Rf8jF/ACfcvAdZBpfylfvQgiDlF25hYvmQC5eSDOt5MNq53oJDK+EGs5H+2uZN7WQE81Di5ednOY/H3R0vo5NXh4EO/grM686cQqjyEmxgm7TCu14EiZtdLlMGp7tvdxBJY6nFdaCMvpJPuP2x9aiDmvtNQMIhmiHPzVMNlgZ0fO8z9Df3FTGVAln7BB1fE0lKByyaB743cwie1Era78Qw4wxag31P0LVG7lVsdv/R5mG2N73BivNh1MCwsGaTQWqz9P25f4CKAi4lLijfYPxVJF9PNJqgWIwKsHZTYe2Qk/t3MWDxzT5BZljf+yrOXoZ6DpF1eTyM03U6WUrM+nyo9UgNRR+lzd9PXj/4t66600isVXfg+OCbn4vT8cksZdxMg3iEOLrZGOdiWMO0v8HI3IviKcfahLQO+naGzEyWCrwstIeefA5RJxDsPP0yg/5iaIvgMw/MsP16cR4LzB7HRLB9MkfOjUgY1idvTlzXJWcCUUw1ikj5cy0buHVar6qfIBIE/kTN/hbUzPXZ0as3rueydQ7lBbD3t+Raw2+Q/HKd40Y6RIwOaOImU3n13sYv+wozIlSzdF9b2kL3aIlpu0lMOVIO5PJ7Phj1+oncZsi6oywKbewxFhKCrPMxsEDLpnhhWLrndqYeP6larg5KPU2eqCZMF69tst/CkG+saiWlL6gT3CxFKGp4qAEP0aJCtiWr1Q5dz1eic8cL4mbfN5JyVltCkE4tiGuw+7FK5m/dyunWkmUA2pfu4Z44hMHl6xGv+L7UeRmIpf/lElf0ZaJRIvfok+svK7VJpaEf6wsO8aSQO92guCfg5psU1yeRn4Amz4NNPjZ+6ZupLxH3ZFydY16ZCvwX5SOPbglvUpVbdc48Bse6/P/zPWRM4xOSeLgpPCRvyZZOqRC8TdUIUAxVeQl3LmeqmSoA+AOH2bq6pdmIrlRIpq9CX/MhFh0rEBmFawV+tfoV9+/HAMORwXurrH6K93roAnmFS366fK9LysPcA+E4h1ztB2wb7IGnPh0cHjW2yGl5p+bgfFXwGdCvWgVfmcdLpC5GOIUYQ

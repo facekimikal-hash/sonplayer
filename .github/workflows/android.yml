@@ -26,6 +26,12 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
 
+      - name: Comprobar que estan todos los archivos
+        run: |
+          for f in debug.keystore patch_android.py MainActivity.java SonPlugin.java SonService.java SonServer.java RangeClient.java index.html sw.js manifest.json temas.json icon-maskable.png; do
+            test -f "$f" || { echo "FALTA el archivo $f en la raiz del repositorio"; exit 1; }
+          done
+
       - name: Preparar archivos web
         run: |
           mkdir -p www
@@ -36,473 +42,39 @@ jobs:
         run: |
           npm init -y >/dev/null
           npm install @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
-          cat > capacitor.config.json <<'EOF'
-          {
-            "appId": "com.sonplayer.app",
-            "appName": "SON PLAYER",
-            "webDir": "www",
-            "backgroundColor": "#f1f1f4",
-            "android": { "allowMixedContent": true }
-          }
-          EOF
+          echo '{"appId":"com.sonplayer.app","appName":"SON PLAYER","webDir":"www","backgroundColor":"#f1f1f4","android":{"allowMixedContent":true}}' > capacitor.config.json
           npx cap add android
 
-      - name: Servicio de reproducción en segundo plano (nativo)
+      - name: Agregar el codigo nativo, permisos, iconos y firma
         run: |
           D=android/app/src/main/java/com/sonplayer/app
-          cat > $D/SonPlugin.java <<'EOF'
-          package com.sonplayer.app;
+          cp MainActivity.java SonPlugin.java SonService.java SonServer.java RangeClient.java $D/
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
+          pip install pillow >/dev/null
+          python3 patch_android.py "${{ github.run_number }}"
+          npx cap sync android
 
-          import android.Manifest;
-          import android.content.Intent;
-          import android.database.Cursor;
-          import android.media.MediaMetadataRetriever;
-          import android.os.Build;
-          import android.provider.MediaStore;
-          import android.util.Base64;
-          import com.getcapacitor.JSArray;
-          import com.getcapacitor.JSObject;
-          import com.getcapacitor.PermissionState;
-          import com.getcapacitor.Plugin;
-          import com.getcapacitor.PluginCall;
-          import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.CapacitorPlugin;
-          import com.getcapacitor.annotation.Permission;
-          import com.getcapacitor.annotation.PermissionCallback;
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../SonPlayer.apk
 
-          @CapacitorPlugin(
-            name = "SonService",
-            permissions = {
-              @Permission(strings = { Manifest.permission.READ_MEDIA_AUDIO }, alias = "audio13"),
-              @Permission(strings = { Manifest.permission.READ_EXTERNAL_STORAGE }, alias = "audioOld")
-            }
-          )
-          public class SonPlugin extends Plugin {
-            private String alias() {
-              return Build.VERSION.SDK_INT >= 33 ? "audio13" : "audioOld";
-            }
+      - name: Mostrar huella de la firma (debe ser siempre la misma)
+        run: keytool -printcert -jarfile SonPlayer.apk | grep -E "SHA256" || true
 
-            @PluginMethod
-            public void start(PluginCall call) {
-              String t = call.getString("title", "SON PLAYER");
-              String a = call.getString("artist", "");
-              try {
-                if (SonService.instance != null) {
-                  SonService.instance.update(t, a);
-                } else {
-                  Intent i = new Intent(getContext(), SonService.class);
-                  i.putExtra("title", t);
-                  i.putExtra("artist", a);
-                  if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i);
-                  else getContext().startService(i);
-                }
-              } catch (Exception e) { }
-              call.resolve();
-            }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SonPlayer-apk
+          path: SonPlayer.apk
 
-            @PluginMethod
-            public void stop(PluginCall call) {
-              try { getContext().stopService(new Intent(getContext(), SonService.class)); } catch (Exception e) { }
-              call.resolve();
-            }
-
-            @PluginMethod
-            public void scan(PluginCall call) {
-              if (getPermissionState(alias()) != PermissionState.GRANTED) {
-                if (call.getBoolean("silent", false)) {
-                  JSObject o = new JSObject();
-                  o.put("denied", true);
-                  call.resolve(o);
-                  return;
-                }
-                requestPermissionForAlias(alias(), call, "permResult");
-                return;
-              }
-              doScan(call);
-            }
-
-            @PermissionCallback
-            private void permResult(PluginCall call) {
-              if (getPermissionState(alias()) == PermissionState.GRANTED) {
-                doScan(call);
-              } else {
-                JSObject o = new JSObject();
-                o.put("denied", true);
-                call.resolve(o);
-              }
-            }
-
-            private void doScan(PluginCall call) {
-              JSArray arr = new JSArray();
-              String[] proj = {
-                MediaStore.Audio.Media.DISPLAY_NAME,
-                MediaStore.Audio.Media.SIZE,
-                MediaStore.Audio.Media.TITLE,
-                MediaStore.Audio.Media.ARTIST,
-                MediaStore.Audio.Media.ALBUM,
-                MediaStore.Audio.Media.DATA,
-                MediaStore.Audio.Media.DURATION
-              };
-              try (Cursor c = getContext().getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, MediaStore.Audio.Media.IS_MUSIC + " != 0", null, null)) {
-                if (c != null) {
-                  while (c.moveToNext()) {
-                    JSObject o = new JSObject();
-                    o.put("name", c.getString(0));
-                    o.put("size", c.getLong(1));
-                    o.put("title", c.getString(2));
-                    o.put("artist", c.getString(3));
-                    o.put("album", c.getString(4));
-                    o.put("path", c.getString(5));
-                    o.put("duration", c.getLong(6));
-                    arr.put(o);
-                  }
-                }
-              } catch (Exception e) {
-                call.reject("No se pudo leer la música: " + e.getMessage());
-                return;
-              }
-              JSObject res = new JSObject();
-              res.put("songs", arr);
-              call.resolve(res);
-            }
-
-            @Override
-            public void load() {
-              SonServer.start();
-            }
-
-            @PluginMethod
-            public void serverInfo(PluginCall call) {
-              SonServer.start();
-              JSObject o = new JSObject();
-              o.put("port", SonServer.port);
-              o.put("token", SonServer.token);
-              call.resolve(o);
-            }
-
-            @PluginMethod
-            public void cover(PluginCall call) {
-              String p = call.getString("path");
-              JSObject res = new JSObject();
-              if (p != null) {
-                MediaMetadataRetriever m = new MediaMetadataRetriever();
-                try {
-                  m.setDataSource(p);
-                  byte[] b = m.getEmbeddedPicture();
-                  if (b != null && b.length > 0 && b.length < 6000000) res.put("data", Base64.encodeToString(b, Base64.NO_WRAP));
-                } catch (Exception e) {
-                } finally {
-                  try { m.release(); } catch (Exception e) { }
-                }
-              }
-              call.resolve(res);
-            }
-          }
-          EOF
-          cat > $D/SonService.java <<'EOF'
-          package com.sonplayer.app;
-
-          import android.app.Notification;
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.PendingIntent;
-          import android.app.Service;
-          import android.content.Intent;
-          import android.content.pm.ServiceInfo;
-          import android.os.Build;
-          import android.os.IBinder;
-          import android.os.PowerManager;
-
-          public class SonService extends Service {
-            static final String CH = "son_play";
-            static SonService instance;
-            PowerManager.WakeLock wl;
-
-            @Override public IBinder onBind(Intent i) { return null; }
-
-            Notification build(String t, String a) {
-              int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-              Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-              PendingIntent po = PendingIntent.getActivity(this, 0, open, fl);
-              Intent st = new Intent(this, SonService.class).setAction("STOP");
-              PendingIntent ps = PendingIntent.getService(this, 1, st, fl);
-              Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
-              b.setSmallIcon(android.R.drawable.ic_media_play)
-               .setContentTitle(t == null || t.isEmpty() ? "SON PLAYER" : t)
-               .setContentText(a == null ? "" : a)
-               .setContentIntent(po)
-               .setOngoing(true)
-               .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cerrar", ps);
-              return b.build();
-            }
-
-            void update(String t, String a) {
-              NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-              nm.notify(1, build(t, a));
-            }
-
-            @Override public int onStartCommand(Intent in, int f, int id) {
-              if (in != null && "STOP".equals(in.getAction())) {
-                stopForeground(true);
-                stopSelf();
-                android.os.Process.killProcess(android.os.Process.myPid());
-                return START_NOT_STICKY;
-              }
-              instance = this;
-              NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-              if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CH, "Reproducción", NotificationManager.IMPORTANCE_LOW));
-              String t = in != null ? in.getStringExtra("title") : null;
-              String a = in != null ? in.getStringExtra("artist") : null;
-              Notification n = build(t, a);
-              if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-              else startForeground(1, n);
-              if (wl == null) {
-                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "son:play");
-                wl.acquire();
-              }
-              return START_NOT_STICKY;
-            }
-
-            @Override public void onTaskRemoved(Intent rootIntent) {
-              stopForeground(true);
-              stopSelf();
-              super.onTaskRemoved(rootIntent);
-            }
-
-            @Override public void onDestroy() {
-              instance = null;
-              if (wl != null && wl.isHeld()) wl.release();
-              wl = null;
-              super.onDestroy();
-            }
-          }
-          EOF
-          cat > $D/SonServer.java <<'EOF'
-          package com.sonplayer.app;
-
-          import android.webkit.MimeTypeMap;
-          import java.io.BufferedOutputStream;
-          import java.io.BufferedReader;
-          import java.io.File;
-          import java.io.IOException;
-          import java.io.InputStreamReader;
-          import java.io.OutputStream;
-          import java.io.RandomAccessFile;
-          import java.net.InetAddress;
-          import java.net.ServerSocket;
-          import java.net.Socket;
-          import java.net.URLDecoder;
-          import java.security.SecureRandom;
-          import java.util.HashMap;
-          import java.util.Map;
-          import java.util.concurrent.ExecutorService;
-          import java.util.concurrent.Executors;
-
-          public class SonServer {
-            static int port = 0;
-            static String token = "";
-            static ServerSocket ss;
-            static final ExecutorService ex = Executors.newCachedThreadPool();
-
-            static synchronized void start() {
-              if (ss != null) return;
-              try {
-                ss = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
-                port = ss.getLocalPort();
-                byte[] b = new byte[16];
-                new SecureRandom().nextBytes(b);
-                StringBuilder sb = new StringBuilder();
-                for (byte x : b) sb.append(String.format("%02x", x));
-                token = sb.toString();
-                Thread t = new Thread(() -> {
-                  while (true) {
-                    try {
-                      final Socket s = ss.accept();
-                      ex.execute(() -> handle(s));
-                    } catch (IOException e) {
-                      break;
-                    }
-                  }
-                });
-                t.setDaemon(true);
-                t.start();
-              } catch (Exception e) {
-                ss = null;
-                port = 0;
-              }
-            }
-
-            static void head(OutputStream o, int code, String msg, String mime, long len, String cr) throws IOException {
-              StringBuilder h = new StringBuilder("HTTP/1.1 " + code + " " + msg + "\r\n");
-              h.append("Access-Control-Allow-Origin: *\r\n");
-              h.append("Access-Control-Allow-Headers: Range\r\n");
-              h.append("Accept-Ranges: bytes\r\n");
-              h.append("Connection: close\r\n");
-              if (mime != null) h.append("Content-Type: " + mime + "\r\n");
-              h.append("Content-Length: " + len + "\r\n");
-              if (cr != null) h.append("Content-Range: " + cr + "\r\n");
-              h.append("\r\n");
-              o.write(h.toString().getBytes("ISO-8859-1"));
-            }
-
-            static Map<String, String> query(String target) throws Exception {
-              Map<String, String> m = new HashMap<>();
-              int q = target.indexOf('?');
-              if (q < 0) return m;
-              for (String kv : target.substring(q + 1).split("&")) {
-                int e = kv.indexOf('=');
-                if (e > 0) m.put(kv.substring(0, e), URLDecoder.decode(kv.substring(e + 1), "UTF-8"));
-              }
-              return m;
-            }
-
-            static void handle(Socket s) {
-              try {
-                s.setSoTimeout(20000);
-                BufferedReader r = new BufferedReader(new InputStreamReader(s.getInputStream(), "ISO-8859-1"));
-                String line = r.readLine();
-                if (line == null) {
-                  s.close();
-                  return;
-                }
-                String[] rl = line.split(" ");
-                String range = null;
-                String h;
-                while ((h = r.readLine()) != null && !h.isEmpty()) {
-                  if (h.toLowerCase().startsWith("range:")) range = h.substring(6).trim();
-                }
-                OutputStream o = new BufferedOutputStream(s.getOutputStream());
-                if (rl.length < 2) {
-                  s.close();
-                  return;
-                }
-                if ("OPTIONS".equals(rl[0])) {
-                  head(o, 204, "No Content", null, 0, null);
-                  o.flush();
-                  s.close();
-                  return;
-                }
-                Map<String, String> q = query(rl[1]);
-                String p = q.get("p");
-                if (!token.equals(q.get("t")) || p == null) {
-                  head(o, 403, "Forbidden", null, 0, null);
-                  o.flush();
-                  s.close();
-                  return;
-                }
-                File f = new File(p);
-                if (!f.isFile() || !f.canRead()) {
-                  head(o, 404, "Not Found", null, 0, null);
-                  o.flush();
-                  s.close();
-                  return;
-                }
-                long len = f.length();
-                long st = 0;
-                long en = len - 1;
-                boolean part = false;
-                if (range != null && range.startsWith("bytes=")) {
-                  String[] a = range.substring(6).split(",")[0].trim().split("-", -1);
-                  if (a[0].isEmpty()) {
-                    st = Math.max(0, len - Long.parseLong(a[1]));
-                  } else {
-                    st = Long.parseLong(a[0]);
-                    if (a.length > 1 && !a[1].isEmpty()) en = Math.min(len - 1, Long.parseLong(a[1]));
-                  }
-                  part = true;
-                }
-                if (st >= len || en < st) {
-                  head(o, 416, "Range Not Satisfiable", null, 0, "bytes */" + len);
-                  o.flush();
-                  s.close();
-                  return;
-                }
-                String name = f.getName().toLowerCase();
-                int d = name.lastIndexOf('.');
-                String mime = d >= 0 ? MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(d + 1)) : null;
-                if (mime == null) mime = "audio/mpeg";
-                long total = en - st + 1;
-                head(o, part ? 206 : 200, part ? "Partial Content" : "OK", mime, total, part ? "bytes " + st + "-" + en + "/" + len : null);
-                if (!"HEAD".equals(rl[0])) {
-                  try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
-                    raf.seek(st);
-                    byte[] buf = new byte[65536];
-                    long left = total;
-                    while (left > 0) {
-                      int n = raf.read(buf, 0, (int) Math.min((long) buf.length, left));
-                      if (n < 0) break;
-                      o.write(buf, 0, n);
-                      left -= n;
-                    }
-                  }
-                }
-                o.flush();
-                s.close();
-              } catch (Exception e) {
-                try {
-                  s.close();
-                } catch (Exception e2) {
-                }
-              }
-            }
-          }
-          EOF
-          cat > $D/RangeClient.java <<'EOF'
-          package com.sonplayer.app;
-
-          import android.net.Uri;
-          import android.webkit.MimeTypeMap;
-          import android.webkit.WebResourceRequest;
-          import android.webkit.WebResourceResponse;
-          import android.webkit.WebView;
-          import com.getcapacitor.Bridge;
-          import com.getcapacitor.BridgeWebViewClient;
-          import java.io.File;
-          import java.io.FileInputStream;
-          import java.io.IOException;
-          import java.io.InputStream;
-          import java.util.HashMap;
-          import java.util.Map;
-
-          public class RangeClient extends BridgeWebViewClient {
-            public RangeClient(Bridge bridge) {
-              super(bridge);
-            }
-
-            static class Lim extends InputStream {
-              final FileInputStream in;
-              long left;
-
-              Lim(FileInputStream in, long start, long len) throws IOException {
-                this.in = in;
-                in.getChannel().position(start);
-                this.left = len;
-              }
-
-              @Override public int read() throws IOException {
-                if (left <= 0) return -1;
-                int r = in.read();
-                if (r >= 0) left--;
-                return r;
-              }
-
-              @Override public int read(byte[] b, int o, int l) throws IOException {
-                if (left <= 0) return -1;
-                int r = in.read(b, o, (int) Math.min((long) l, left));
-                if (r > 0) left -= r;
-                return r;
-              }
-
-              @Override public void close() throws IOException {
-                in.close();
-              }
-            }
-
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
-              try {
-                Uri u = req.getUrl();
-                String p = u.getPath();
-                if (p != null && p.startsWith("/_capacitor_file_/")) {
-   
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: SON PLAYER APK #${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: SonPlayer.apk
+          

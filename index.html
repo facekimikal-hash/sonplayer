@@ -748,7 +748,7 @@ function natSync(){if(!NAT)return;clearTimeout(natT);const t=L[cur];if(!A.paused
 if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(e,natSync))}
 
 /* v1.9: escanear la música del teléfono (solo en la app de Android) */
-function natUrl(p){return Capacitor.convertFileSrc('file://'+p.split('/').map(encodeURIComponent).join('/'))}
+let NSRV=null;function natUrl(p){return NSRV?'http://127.0.0.1:'+NSRV.port+'/f?t='+NSRV.token+'&p='+encodeURIComponent(p):Capacitor.convertFileSrc('file://'+p.split('/').map(encodeURIComponent).join('/'))}
 let LIO=null,LVK='',RN=0;let NSC=0,NCV=0,ST='';const em=e=>String(e&&(e.message||e.errorMessage)||e).slice(0,160);
 async function natScan(auto){if(!NAT||NSC)return;NSC=1;if(!auto){mn.hidden=true;toast('Buscando música en tu teléfono…')}S.ns=1;ST='permiso';let PE='';
  try{if(typeof NAT.scan!='function')throw new Error('la app no tiene el escáner (reinstala el APK nuevo)');const r=await NAT.scan({silent:!!auto});ST='lista';
@@ -769,7 +769,7 @@ async function natCovers(){if(!NAT||NCV)return;NCV=1;let c=0;
   try{const g=await NAT.cover({path:r.p});r.cx=1;if(g&&g.data){const b=await(await fetch('data:image/jpeg;base64,'+g.data)).blob(),hb=await new Promise(ok=>hd(b,ok));if(hb){r.cb=hb;t.c=URL.createObjectURL(hb);c++}}await tx('readwrite',q=>q.put(r))}catch(e){}
   if(c&&c%150==0)list();await new Promise(z=>setTimeout(z,40))}
  NCV=0;if(c){list();if(L[cur])show()}}
-const VER='1.9.2';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+const VER='1.9.3';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);
@@ -782,6 +782,7 @@ if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){const had=!
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||rl)return;rl=1;location.reload()})}
 mergeTH();loadCat();theme();coins();shop();cfgUI();eqUI();if(S.eq.on)eqApply();bar();list();chkBadges();
 (async()=>{try{navigator.storage.persist()}catch(e){}
+ if(NAT){try{const i=await NAT.serverInfo();if(i&&i.port){NSRV=i;A.crossOrigin='anonymous'}}catch(e){}}
  try{const rs=(await tx('readonly',s=>s.getAll())).sort((a,b)=>a.o-b.o);L=rs.map(mk);
   const k=S.last?L.findIndex(t=>t.key==S.last.key):-1;
   if(k>=0){cur=k;A.src=L[k].u;A.addEventListener('loadedmetadata',()=>{A.currentTime=S.last.t||0},{once:true});show()}}catch(e){}

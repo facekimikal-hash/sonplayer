@@ -380,7 +380,9 @@ function list(){const SQ=sq(),b=$('#lst'),q=SQ?search(SQ):vlist(V),nm=({all:'Tod
  if(ri<q.length){LIO=new IntersectionObserver(en=>{if(en.some(z=>z.isIntersecting))more(CH)},{rootMargin:'1500px'});LIO.observe(ft)}
  if(!SQ&&S.pl.some(p=>p.id==V)){const r=document.createElement('button');r.className='b sm';r.style.marginTop='8px';r.textContent='Eliminar esta lista';r.onclick=()=>{if(!r.w){r.w=1;r.textContent='¿Seguro? Toca otra vez';return}S.pl=S.pl.filter(p=>p.id!=V);V=QV=S.v='lists';sv();bar();list()};b.append(r)}
  selUI();sync();sbar()}
-function play(i,fq){if(!L[i])return;cur=i;if(!fq)BASE=L[i];A.src=L[i].u;S.last={key:L[i].key,t:0};sv();A.play().catch(()=>{});show()}
+function play(i,fq){if(!L[i])return;cur=i;if(!fq)BASE=L[i];const t=L[i],my=++PTK;S.last={key:t.key,t:0};sv();
+ if(NAT&&t.r.p&&!t.bu&&t.z<=PMAX){show();natBlob(t).then(u=>{if(my==PTK){A.src=u;A.play().catch(()=>{})}}).catch(()=>{if(my==PTK){A.src=t.u;A.play().catch(()=>{})}});return}
+ A.src=t.bu||t.u;A.play().catch(()=>{});show()}
 function show(){const t=L[cur];if(!t)return;const x=T(t),im=$('#img');$('#fv').textContent=S.fv[t.key]?'♥':'♡';$('#pbg').style.backgroundImage=x.c?'url("'+x.c+'")':'none';$('#ti').textContent=x.t;$('#ar').textContent=x.a+(x.al?' · '+x.al:'');
  if(x.c){im.src=x.c;im.hidden=false;$('#ph').hidden=true}else{im.hidden=true;$('#ph').hidden=false}
  LY=parse(x.l||'');const b=$('#ly');b.innerHTML='';b.scrollTop=0;if(!LY.length)b.textContent='Sin letra. Toca 🔎 para buscarla o ✎ para pegar una.';LY.forEach(l=>{const p=document.createElement('p');p.textContent=l.x;b.append(p)});
@@ -748,6 +750,12 @@ function natSync(){if(!NAT)return;clearTimeout(natT);const t=L[cur];if(!A.paused
 if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(e,natSync))}
 
 /* v1.9: escanear la música del teléfono (solo en la app de Android) */
+/* En la app, cada canción se carga como blob para que adelantar funcione siempre (igual que en la PWA) */
+let PTK=0,NB=[];const PMAX=150e6;
+function natFile(p){return Capacitor.convertFileSrc('file://'+p.split('/').map(encodeURIComponent).join('/'))}
+async function natBlob(t){if(t.bu)return t.bu;let b;try{b=await(await fetch(t.u)).blob()}catch(e){b=await(await fetch(natFile(t.r.p))).blob()}
+ if(!b||!b.size)throw new Error('vacío');t.bu=URL.createObjectURL(b);NB=NB.filter(x=>x!==t);NB.push(t);
+ while(NB.length>3){const o=NB.shift();if(o===L[cur]){NB.push(o);continue}if(o.bu){URL.revokeObjectURL(o.bu);o.bu=null}}return t.bu}
 let NSRV=null;function natUrl(p){return NSRV?'http://127.0.0.1:'+NSRV.port+'/f?t='+NSRV.token+'&p='+encodeURIComponent(p):Capacitor.convertFileSrc('file://'+p.split('/').map(encodeURIComponent).join('/'))}
 let LIO=null,LVK='',RN=0;let NSC=0,NCV=0,ST='';const em=e=>String(e&&(e.message||e.errorMessage)||e).slice(0,160);
 async function natScan(auto){if(!NAT||NSC)return;NSC=1;if(!auto){mn.hidden=true;toast('Buscando música en tu teléfono…')}S.ns=1;ST='permiso';let PE='';
@@ -769,7 +777,7 @@ async function natCovers(){if(!NAT||NCV)return;NCV=1;let c=0;
   try{const g=await NAT.cover({path:r.p});r.cx=1;if(g&&g.data){const b=await(await fetch('data:image/jpeg;base64,'+g.data)).blob(),hb=await new Promise(ok=>hd(b,ok));if(hb){r.cb=hb;t.c=URL.createObjectURL(hb);c++}}await tx('readwrite',q=>q.put(r))}catch(e){}
   if(c&&c%150==0)list();await new Promise(z=>setTimeout(z,40))}
  NCV=0;if(c){list();if(L[cur])show()}}
-const VER='1.9.3';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+const VER='1.9.4';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);
@@ -785,6 +793,7 @@ mergeTH();loadCat();theme();coins();shop();cfgUI();eqUI();if(S.eq.on)eqApply();b
  if(NAT){try{const i=await NAT.serverInfo();if(i&&i.port){NSRV=i;A.crossOrigin='anonymous'}}catch(e){}}
  try{const rs=(await tx('readonly',s=>s.getAll())).sort((a,b)=>a.o-b.o);L=rs.map(mk);
   const k=S.last?L.findIndex(t=>t.key==S.last.key):-1;
-  if(k>=0){cur=k;A.src=L[k].u;A.addEventListener('loadedmetadata',()=>{A.currentTime=S.last.t||0},{once:true});show()}}catch(e){}
+  if(k>=0){cur=k;A.src=L[k].u;A.addEventListener('loadedmetadata',()=>{A.currentTime=S.last.t||0},{once:true});show();
+   const t0=S.last.t||0,kt=L[k];if(NAT&&kt.r.p&&kt.z<=PMAX)natBlob(kt).then(u=>{if(L[cur]===kt&&A.paused&&!kt.sw){kt.sw=1;A.src=u;A.addEventListener('loadedmetadata',()=>{A.currentTime=t0},{once:true})}}).catch(()=>{})}}catch(e){}
  list();setTimeout(()=>{if(L.length)refreshMeta(false)},2500);if(NAT){$('#mscan').hidden=false;setTimeout(()=>natScan(!!S.ns),1500)}})();
 </script></body></html>

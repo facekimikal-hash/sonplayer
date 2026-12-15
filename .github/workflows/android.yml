@@ -28,7 +28,7 @@ jobs:
 
       - name: Comprobar que estan todos los archivos
         run: |
-          for f in debug.keystore patch_android.py MainActivity.java SonPlugin.java SonService.java SonServer.java RangeClient.java index.html sw.js manifest.json temas.json icon-maskable.png; do
+          for f in debug.keystore patch_android.py MainActivity.java SonPlugin.java SonService.java SonServer.java RangeClient.java SonActions.java index.html sw.js manifest.json temas.json icon-maskable.png; do
             test -f "$f" || { echo "FALTA el archivo $f en la raiz del repositorio"; exit 1; }
           done
 
@@ -48,7 +48,7 @@ jobs:
       - name: Agregar el codigo nativo, permisos, iconos y firma
         run: |
           D=android/app/src/main/java/com/sonplayer/app
-          cp MainActivity.java SonPlugin.java SonService.java SonServer.java RangeClient.java $D/
+          cp MainActivity.java SonPlugin.java SonService.java SonServer.java RangeClient.java SonActions.java $D/
           mkdir -p ~/.android
           cp debug.keystore ~/.android/debug.keystore
           pip install pillow >/dev/null
@@ -77,4 +77,3 @@ jobs:
           name: SON PLAYER APK #${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           files: SonPlayer.apk
-          

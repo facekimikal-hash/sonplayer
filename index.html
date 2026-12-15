@@ -754,7 +754,9 @@ async function natSync(){if(!NAT)return;const t=L[cur];if(!t)return;const pl=!A.
  const x=T(t),my=++natSeq,art=await natArt(x.c);if(my!=natSeq)return;
  NAT.start({title:x.t||'SON PLAYER',artist:x.a||'',art,color:natCol(),playing:!A.paused}).catch(()=>{})}
 if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(e,natSync));
- NAT.addListener('action',e=>{const a=e&&e.a;if(a=='pp')A.paused?A.play():A.pause();else if(a=='play')A.play();else if(a=='pause')A.pause();else if(a=='next')nx();else if(a=='prev')pv()})}
+}
+/* La notificación (y los audífonos) llaman a esto desde el código nativo */
+window.sonAct=a=>{if(a=='pp')A.paused?A.play().catch(()=>{}):A.pause();else if(a=='play')A.play().catch(()=>{});else if(a=='pause')A.pause();else if(a=='next')nx();else if(a=='prev')pv()};
 
 /* v1.9: escanear la música del teléfono (solo en la app de Android) */
 /* En la app, cada canción se carga como blob para que adelantar funcione siempre (igual que en la PWA) */
@@ -848,7 +850,7 @@ function trScan(raw){let j;try{j=JSON.parse(raw.slice(6))}catch(e){return toast(
   trApply(p.w,p.wc,p.g,p.gc);S.trp=S.trp.filter(x=>x!==p);S.trd.push(p.id);sv();trMsg('¡Tradeo completo!','Recibiste: '+trLine(p.g,p.gc)+'. Diste: '+trLine(p.w,p.wc)+'.')}
  else trMsg('QR no válido','No entendí ese QR de tradeo.')}
 $('#tr_x').onclick=()=>$('#tr').hidden=true;$('#tr').onclick=e=>{if(e.target==e.currentTarget)e.currentTarget.hidden=true};
-const VER='2.1.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+const VER='2.1.1';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);

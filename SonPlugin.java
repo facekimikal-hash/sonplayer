@@ -35,15 +35,21 @@ public class SonPlugin extends Plugin {
   static SonPlugin inst;
 
   static void send(String a) {
-    if (inst != null) {
-      JSObject o = new JSObject();
-      o.put("a", a);
-      inst.notifyListeners("action", o);
-    }
+    final SonPlugin p = inst;
+    if (p == null || a == null || !a.matches("[a-z]+")) return;
+    final String js = "window.sonAct&&window.sonAct('" + a + "')";
+    try {
+      p.getActivity().runOnUiThread(new Runnable() {
+        public void run() {
+          try { p.getBridge().getWebView().evaluateJavascript(js, null); } catch (Exception e) { }
+        }
+      });
+    } catch (Exception e) { }
   }
 
   @PluginMethod
   public void start(PluginCall call) {
+    inst = this;
     String t = call.getString("title", "SON PLAYER");
     String a = call.getString("artist", "");
     String col = call.getString("color", "");

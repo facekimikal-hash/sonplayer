@@ -15,8 +15,18 @@ add += '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
 add += '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    '
 s = s.replace('<application', add + '<application', 1)
 s = re.sub(r'<application\b', '<application android:usesCleartextTraffic="true"', s, count=1)
-s = s.replace('</application>', '<service android:name=".SonService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>', 1)
+s = s.replace('</application>', '<service android:name=".SonService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n        <receiver android:name=".SonActions" android:exported="false" />\n    </application>', 1)
 open(p, 'w', encoding='utf-8').write(s)
+
+# 1b) Icono de la notificacion (la rueda de SON PLAYER, en una sola tinta)
+import os
+os.makedirs('android/app/src/main/res/drawable', exist_ok=True)
+open('android/app/src/main/res/drawable/ic_stat_son.xml', 'w', encoding='utf-8').write('''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M12,2a10,10 0 1,0 0.001,0z M12,4a8,8 0 1,1 -0.001,0z M12,10a2,2 0 1,0 0.001,0z M11.4,5.2h1.2v3h-1.2z M11.4,15.8h1.2v3h-1.2z M5.2,11.4h3v1.2h-3z M15.8,11.4h3v1.2h-3z" />
+</vector>
+''')
 
 # 2) Iconos
 r = 'android/app/src/main/res'

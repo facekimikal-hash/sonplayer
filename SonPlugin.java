@@ -3,6 +3,9 @@ package com.sonplayer.app;
 import android.Manifest;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.media.MediaMetadataRetriever;
 import android.os.Build;
 import android.provider.MediaStore;
@@ -29,17 +32,43 @@ public class SonPlugin extends Plugin {
     return Build.VERSION.SDK_INT >= 33 ? "audio13" : "audioOld";
   }
 
+  static SonPlugin inst;
+
+  static void send(String a) {
+    if (inst != null) {
+      JSObject o = new JSObject();
+      o.put("a", a);
+      inst.notifyListeners("action", o);
+    }
+  }
+
   @PluginMethod
   public void start(PluginCall call) {
     String t = call.getString("title", "SON PLAYER");
     String a = call.getString("artist", "");
+    String col = call.getString("color", "");
+    String art = call.getString("art", "");
+    boolean playing = call.getBoolean("playing", true);
+    byte[] ab = null;
+    if (!art.isEmpty()) {
+      try { ab = Base64.decode(art, Base64.DEFAULT); } catch (Exception e) { }
+    }
+    int c = 0;
+    if (!col.isEmpty()) {
+      try { c = Color.parseColor(col); } catch (Exception e) { }
+    }
     try {
       if (SonService.instance != null) {
-        SonService.instance.update(t, a);
+        Bitmap bm = null;
+        if (ab != null) bm = BitmapFactory.decodeByteArray(ab, 0, ab.length);
+        SonService.instance.update(t, a, bm, c, playing);
       } else {
         Intent i = new Intent(getContext(), SonService.class);
         i.putExtra("title", t);
         i.putExtra("artist", a);
+        i.putExtra("color", c);
+        i.putExtra("playing", playing);
+        if (ab != null) i.putExtra("art", ab);
         if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i);
         else getContext().startService(i);
       }
@@ -115,6 +144,7 @@ public class SonPlugin extends Plugin {
 
   @Override
   public void load() {
+    inst = this;
     SonServer.start();
   }
 

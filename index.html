@@ -746,9 +746,15 @@ async function lrFind(){if(cur<0)return toast('Elige una canción primero');if(!
 $('#lq').onclick=lrFind;$('#lr_x').onclick=()=>{LQN++;$('#lr').hidden=true};
 
 /* v1.8: puente con la app de Android (APK) */
-const NAT=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.SonService:null;let natT;
-function natSync(){if(!NAT)return;clearTimeout(natT);const t=L[cur];if(!A.paused&&t){const x=T(t);NAT.start({title:x.t||'SON PLAYER',artist:x.a||''}).catch(()=>{})}else natT=setTimeout(()=>{if(A.paused)NAT.stop().catch(()=>{})},2500)}
-if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(e,natSync))}
+const NAT=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.SonService:null;let natOn=0,natSeq=0,natP=0;const natAC={};
+function natArt(u){return new Promise(ok=>{if(!u)return ok('');if(natAC[u]!==undefined)return ok(natAC[u]);const i=new Image;i.onload=()=>{try{const c=document.createElement('canvas'),k=Math.min(1,256/Math.max(i.width,i.height));c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);if(Object.keys(natAC).length>30)for(const q in natAC)delete natAC[q];const d=c.toDataURL('image/jpeg',.8).split(',')[1];natAC[u]=d;ok(d)}catch(e){ok('')}};i.onerror=()=>ok('');i.src=u})}
+function natCol(){let v=getComputedStyle(document.documentElement).getPropertyValue('--ac').trim();if(v[0]=='#'){if(v.length==4)v='#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3];return v.length==7?v:''}const m=v.match(/\d+/g);return m&&m.length>=3?'#'+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join(''):''}
+async function natSync(){if(!NAT)return;const t=L[cur];if(!t)return;const pl=!A.paused;clearTimeout(natP);
+ if(!pl){if(!natOn)return;natP=setTimeout(()=>{if(A.paused){natOn=0;NAT.stop().catch(()=>{})}},15*60000)}else natOn=1;
+ const x=T(t),my=++natSeq,art=await natArt(x.c);if(my!=natSeq)return;
+ NAT.start({title:x.t||'SON PLAYER',artist:x.a||'',art,color:natCol(),playing:!A.paused}).catch(()=>{})}
+if(NAT){['play','pause','loadedmetadata','ended'].forEach(e=>A.addEventListener(e,natSync));
+ NAT.addListener('action',e=>{const a=e&&e.a;if(a=='pp')A.paused?A.play():A.pause();else if(a=='play')A.play();else if(a=='pause')A.pause();else if(a=='next')nx();else if(a=='prev')pv()})}
 
 /* v1.9: escanear la música del teléfono (solo en la app de Android) */
 /* En la app, cada canción se carga como blob para que adelantar funcione siempre (igual que en la PWA) */
@@ -842,7 +848,7 @@ function trScan(raw){let j;try{j=JSON.parse(raw.slice(6))}catch(e){return toast(
   trApply(p.w,p.wc,p.g,p.gc);S.trp=S.trp.filter(x=>x!==p);S.trd.push(p.id);sv();trMsg('¡Tradeo completo!','Recibiste: '+trLine(p.g,p.gc)+'. Diste: '+trLine(p.w,p.wc)+'.')}
  else trMsg('QR no válido','No entendí ese QR de tradeo.')}
 $('#tr_x').onclick=()=>$('#tr').hidden=true;$('#tr').onclick=e=>{if(e.target==e.currentTarget)e.currentTarget.hidden=true};
-const VER='2.0.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+const VER='2.1.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);

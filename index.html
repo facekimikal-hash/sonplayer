@@ -190,7 +190,7 @@ body.hm #toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .frd{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--dot);cursor:pointer;color:var(--ink)}
 .frd .tx{flex:1;min-width:0}.frd .tx b,.frd .tx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.frd .tx small{opacity:.65}
 .tabs2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tabs2 .ch{flex:1;padding:0 8px;font-size:16px}
-.trd{width:100%;margin:0 0 12px;opacity:.55;cursor:default}
+.trd{width:100%;margin:0 0 12px}.ir input[type=checkbox]{width:24px;height:24px;display:inline-block;margin:0;flex:none;padding:0}.trn{display:block;width:100%}
 .ir{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--dot)}
 .ir .tx{flex:1;min-width:0}.ir .tx b,.ir .tx small{display:block}.ir .tx small{opacity:.65}
 .ir .b{width:auto;min-height:38px;padding:0 14px;font-size:16px;flex:none}.ir .b:disabled{opacity:.5}
@@ -265,6 +265,7 @@ body.hm #toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 <label>Usuario<input id="pe_u" maxlength="20" placeholder="usuario" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
 <button class="b big" id="pe_s" style="width:100%;margin-top:6px">GUARDAR</button><button class="b" id="pe_c" style="width:100%;margin-top:10px">CERRAR</button></div></div>
 <div class="ov" id="qm" hidden><div class="box dlg" style="text-align:center"><div class="t" style="font-size:26px">MI QR</div><canvas id="qm_c" width="300" height="300" style="width:100%;max-width:300px;height:auto;background:#fff;border:3px solid var(--ink);margin:10px 0"></canvas><p class="sub">Pídele a tu amigo que lo escanee con SON PLAYER. Sube el brillo de tu pantalla.</p><button class="b big" id="qm_x" style="width:100%">CERRAR</button></div></div>
+<div class="ov" id="tr" hidden><div class="box dlg" style="max-height:90dvh;overflow:auto"><div class="t" style="font-size:26px">⇄ TRADEO</div><div id="tr_b"></div><button class="b" id="tr_x" style="width:100%;margin-top:12px">CERRAR</button></div></div>
 <div class="ov" id="qs" hidden><div class="box dlg"><div class="t" style="font-size:26px">ESCANEAR QR</div><video id="qs_v" playsinline muted style="width:100%;max-height:50dvh;background:#000;object-fit:cover;margin-top:8px"></video><p class="sub" id="qs_t" style="margin:8px 0">Apunta al QR de tu amigo</p><div class="row"><button class="b" id="qs_i">ELEGIR IMAGEN</button><button class="b big" id="qs_x">CERRAR</button></div><input type="file" id="qs_f" accept="image/*" hidden></div></div>
 <div class="ov" id="fd2" hidden><div class="box dlg"><div id="fd2_b"></div><button class="b" id="fd2_d" style="width:100%;margin-top:12px">ELIMINAR AMIGO</button><button class="b big" id="fd2_x" style="width:100%;margin-top:10px">CERRAR</button></div></div>
 <div class="ov" id="qd" hidden><div class="box dlg"><div class="t" style="font-size:26px">COLA</div><p class="sub" id="qnow" style="margin:2px 0 8px"></p><div id="qls" class="ers"></div><div class="row" style="margin-top:12px"><button class="b" id="qcl">VACIAR</button><button class="b big" id="qx2">LISTO</button></div></div></div>
@@ -289,7 +290,7 @@ function keep(t){try{caches.open('son-temas').then(c=>[t.m].concat(t.assets||[])
 async function loadCat(){try{const r=await fetch('temas.json',{cache:'no-cache'});if(!r.ok)return;const j=await r.json();CAT=j.temas||[];CATM=j.mascotas||[];try{localStorage.setItem('cat',JSON.stringify(CAT));localStorage.setItem('catm',JSON.stringify(CATM))}catch(e){}
  (S.ow||[]).forEach(id=>{const c=CAT.find(t=>t.id==id);if(c&&!S.ot.some(t=>t.id==id)){S.ot.push(JSON.parse(JSON.stringify(c)));keep(c)}});sv();mergeTH();theme();shop();if(VW=='f')renderProfile()}catch(e){}}
 const M0=$('#mas').getAttribute('src');
-let S=Object.assign({coins:0,sec:0,meta:{},fv:{},pc:{},pl:[],md:0,ow:[],tid:'',ot:[],so:'add',sk:1,ax:[],bgi:'',bga:30,ns:0,nx:{},q:[],tt:0,bd:[],fr:[],mc:''},ld('sp',{}));S.cfg=Object.assign({},PRE[0][1],{glow:false,gl:'#ff3bd4',mas:false},S.cfg);if(!S.mi){S.cfg.mas=false;S.mi=1}
+let S=Object.assign({coins:0,sec:0,meta:{},fv:{},pc:{},pl:[],md:0,ow:[],tid:'',ot:[],so:'add',sk:1,ax:[],bgi:'',bga:30,ns:0,nx:{},q:[],tt:0,bd:[],fr:[],mc:'',trp:[],trd:[]},ld('sp',{}));S.cfg=Object.assign({},PRE[0][1],{glow:false,gl:'#ff3bd4',mas:false},S.cfg);if(!S.mi){S.cfg.mas=false;S.mi=1}
 S.pf=Object.assign({id:'',n:'',u:'',av:'',fr:'ink',fa:[]},S.pf);if(!S.pf.id)S.pf.id=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const sv=()=>{try{localStorage.setItem('sp',JSON.stringify(S))}catch(e){toast('No hay espacio para guardar')}};
 function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2200)}
@@ -625,7 +626,7 @@ function renderS(){const b=$('#pc_s');b.innerHTML='';let p=MK('div','pn');
 function trow(sw,title,sub,label,dis,fn){const r=MK('div','ir');if(sw){sw.classList.add('swt');r.append(sw)}const tx=MK('div','tx');tx.append(MK('b',null,title),MK('small',null,sub));r.append(tx);const x=MK('button','b',label);x.disabled=dis;x.onclick=fn;r.append(x);return r}
 function renderI(){const b=$('#pc_i');b.innerHTML='';const tabs=MK('div','tabs2');
  [['temas','TEMAS'],['marcos','MARCOS'],['mascotas','MASCOTAS'],['insignias','INSIGNIAS'],['extras','EXTRAS']].forEach(([id,n])=>{const x=MK('button','ch'+(IT==id?' on':''),n);x.onclick=()=>{IT=id;renderI()};tabs.append(x)});b.append(tabs);
- const tr=MK('button','ch trd','⇄ TRADEO · PRÓXIMAMENTE');tr.disabled=true;b.append(tr);const c=MK('div','pn');
+ const tr=MK('button','ch trd','⇄ TRADEO');tr.onclick=()=>trOpen();b.append(tr);const c=MK('div','pn');
  if(IT=='temas'){c.append(MK('h3',null,'Mis temas'),MK('p','sub','Equipa los que ya tienes'));
   const sw0=MK('div');sw0.style.background='linear-gradient(90deg,'+S.cfg.bg+' 25%,'+S.cfg.ac+' 25% 50%,'+S.cfg.ac2+' 50% 75%,'+S.cfg.ink+' 75%)';
   c.append(trow(sw0,'Colores libres','Tu paleta de AJUSTES',S.tid==''?'EN USO':'USAR',S.tid=='',()=>{S.tid='';sv();theme();shop();cfgUI();renderI()}));
@@ -663,7 +664,7 @@ function parseFriend(raw){if(typeof raw!='string'||!raw.startsWith('SONP1|'))ret
  return{id:s(j.i,24),n:s(j.n,20).trim()||'Sin nombre',u:s(j.u,20).replace(/[^a-z0-9_.]/gi,'').toLowerCase(),a:Array.isArray(j.a)?j.a.slice(0,6).map(x=>s(x,24)).filter(Boolean):[],t:Array.isArray(j.t)?j.t.slice(0,3).map(x=>Array.isArray(x)?[s(x[0],28),s(x[1],20)]:['','']):[],m:Math.max(0,Math.min(9999999,+j.m||0)),f:FRM.some(x=>x.id==j.f)?j.f:'ink',ts:Date.now()}}
 function addFriend(f){if(f.id==S.pf.id){toast('Ese QR es tuyo 😄');return false}const i=S.fr.findIndex(x=>x.id==f.id);
  if(i>=0){S.fr[i]=f;toast('Perfil de '+f.n+' actualizado')}else{S.fr.push(f);toast('¡'+f.n+' ahora es tu amigo! Pídele que escanee tu QR también')}sv();chkBadges();if(VW=='f')renderProfile();return true}
-function gotCode(raw){const f=parseFriend(raw);if(!f){if(raw!==LASTBAD){LASTBAD=raw;toast('Ese QR no es de SON PLAYER')}return false}closeScan();addFriend(f);return true}
+function gotCode(raw){if(typeof raw=='string'&&raw.startsWith('SONT1|')){closeScan();trScan(raw);return true}const f=parseFriend(raw);if(!f){if(raw!==LASTBAD){LASTBAD=raw;toast('Ese QR no es de SON PLAYER')}return false}closeScan();addFriend(f);return true}
 function loadJsQR(){return new Promise((ok,no)=>{if(window.jsQR)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=ok;s.onerror=()=>no(new Error('jsqr'));document.head.append(s)})}
 async function getDetector(){if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code'))return{d:new BarcodeDetector({formats:['qr_code']})}}catch(e){}}await loadJsQR();return{j:1}}
 async function decodeBitmap(bm){const dt=await getDetector();if(dt.d){const r=await dt.d.detect(bm);return r.length?r[0].rawValue:null}
@@ -777,7 +778,71 @@ async function natCovers(){if(!NAT||NCV)return;NCV=1;let c=0;
   try{const g=await NAT.cover({path:r.p});r.cx=1;if(g&&g.data){const b=await(await fetch('data:image/jpeg;base64,'+g.data)).blob(),hb=await new Promise(ok=>hd(b,ok));if(hb){r.cb=hb;t.c=URL.createObjectURL(hb);c++}}await tx('readwrite',q=>q.put(r))}catch(e){}
   if(c&&c%150==0)list();await new Promise(z=>setTimeout(z,40))}
  NCV=0;if(c){list();if(L[cur])show()}}
-const VER='1.9.4';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
+
+/* v2.0: TRADEO de temas y monedas por QR, en 3 pasos y sin servidor.
+   1) A crea una oferta (QR)  2) B la acepta (QR)  3) A confirma (QR) y B recibe.
+   Nadie pierde nada hasta que el otro ya recibió; si se interrumpe, a lo más se duplica, no se pierde. */
+const TR_TTL=48*3600*1000;let TRM={g:new Set(),w:new Set()};
+const trName=id=>{const t=CAT.find(x=>x.id==id)||TH.find(x=>x.id==id);return t?t.n:id},trTh=id=>CAT.find(x=>x.id==id),trMine=()=>S.ow.filter(trTh);
+const trLine=(g,c)=>{const a=g.map(trName);if(c)a.push('🪙 '+c);return a.length?a.join(', '):'nada'};
+const trId=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-3),trPay=o=>'SONT1|'+JSON.stringify(o);
+const trSides=p=>p.role=='A'?{dg:p.g,dc:p.gc,rg:p.w,rc:p.wc}:{dg:p.w,dc:p.wc,rg:p.g,rc:p.gc};
+function trCheck(lose,lc,gain,gc){for(const id of lose)if(!S.ow.includes(id))return 'No tienes el tema '+trName(id);if(S.coins<lc)return 'Te faltan monedas: necesitas '+lc;
+ for(const id of gain){if(S.ow.includes(id))return 'Ya tienes el tema '+trName(id);if(!trTh(id))return 'Tu app no conoce el tema "'+id+'". Abre la app con internet o instala el APK nuevo.'}return ''}
+function trApply(lose,lc,gain,gc){lose.forEach(id=>{S.ow=S.ow.filter(x=>x!=id);S.ot=S.ot.filter(x=>x.id!=id);if(S.tid==id)S.tid=''});
+ gain.forEach(id=>{const t=trTh(id);if(t&&!S.ow.includes(id)){S.ow.push(id);S.ot=S.ot.filter(x=>x.id!=id).concat([JSON.parse(JSON.stringify(t))]);keep(t)}});
+ S.coins=Math.max(0,S.coins-lc)+gc;const f=FRM.find(x=>x.id==S.pf.fr);if(f&&!reqOK(f.req))S.pf.fr='ink';if(S.mc){const m=CATM.find(x=>x.id==S.mc);if(m&&!reqOK(m.req))S.mc=''}
+ if(S.trd.length>150)S.trd=S.trd.slice(-150);sv();mergeTH();theme();coins();shop();cfgUI();chkBadges();if(VW=='f')renderProfile()}
+function trOpen(){S.trp=S.trp.filter(p=>Date.now()-p.ts<TR_TTL*2);trUI('home');$('#tr').hidden=false}
+const trMsg=(t,m)=>trUI('msg',{t,m});
+function trCv(o){const cv=document.createElement('canvas');cv.width=cv.height=300;cv.style.cssText='width:100%;max-width:300px;height:auto;background:#fff;border:3px solid var(--ink);margin:10px auto;display:block';return QR.draw(cv,trPay(o))?cv:null}
+function trBtn(t,f,c){const x=MK('button',c||'b',t);x.style.cssText='width:100%;margin-top:8px';x.onclick=f;return x}
+function trUI(v,a){const b=$('#tr_b');b.innerHTML='';const nm=(S.pf.n||'').trim().slice(0,20)||'Alguien';
+ if(v=='home'){b.append(MK('p','sub','Cambia temas y monedas con un amigo, en persona, escaneando QR. Los marcos y mascotas que dependen de un tema se van con él.'));
+  b.append(trBtn('CREAR OFERTA',()=>{TRM={g:new Set(),w:new Set()};trUI('make')},'b big'),trBtn('ESCANEAR QR DE TRADEO',()=>{$('#tr').hidden=true;openScan()}));
+  if(S.trp.length){b.append(MK('h3',null,'Pendientes'));S.trp.forEach(p=>{const r=MK('div','ir'),tx=MK('div','tx'),z=trSides(p);
+   tx.append(MK('b',null,p.role=='A'?(p.st=='done'?'Hecho de tu lado':'Tu oferta'):'Aceptaste con '+(p.peer||'un amigo')),MK('small',null,'Das: '+trLine(z.dg,z.dc)+' · Recibes: '+trLine(z.rg,z.rc)));
+   const q=MK('button','b','QR'),x=MK('button','b','✕');q.onclick=()=>trUI('qr',{p});x.onclick=()=>{S.trp=S.trp.filter(y=>y!==p);sv();trUI('home')};r.append(tx,q,x);b.append(r)})}}
+ else if(v=='make'){b.append(MK('h3',null,'Tú das'));const mine=trMine();if(!mine.length)b.append(MK('p','sub','No tienes temas para dar.'));
+  mine.forEach(id=>{const l=MK('label','ir'),c=document.createElement('input');c.type='checkbox';c.checked=TRM.g.has(id);c.onchange=()=>c.checked?TRM.g.add(id):TRM.g.delete(id);const t=MK('span','tx');t.append(MK('b',null,trName(id)));l.append(c,t);b.append(l)});
+  const ig=document.createElement('input');ig.type='number';ig.min=0;ig.max=S.coins;ig.value=0;ig.inputMode='numeric';const lg=MK('label',null,'Monedas que das (tienes '+S.coins+')');lg.append(ig);b.append(lg);
+  b.append(MK('h3',null,'Tú pides'));const want=CAT.filter(t=>!S.ow.includes(t.id));if(!want.length)b.append(MK('p','sub','Ya tienes todos los temas.'));
+  want.forEach(t=>{const l=MK('label','ir'),c=document.createElement('input');c.type='checkbox';c.checked=TRM.w.has(t.id);c.onchange=()=>c.checked?TRM.w.add(t.id):TRM.w.delete(t.id);const x=MK('span','tx');x.append(MK('b',null,t.n));l.append(c,x);b.append(l)});
+  const iw=document.createElement('input');iw.type='number';iw.min=0;iw.value=0;iw.inputMode='numeric';const lw=MK('label',null,'Monedas que pides');lw.append(iw);b.append(lw);
+  b.append(trBtn('GENERAR QR',()=>{const gc=Math.max(0,Math.min(S.coins,Math.floor(+ig.value||0))),wc=Math.max(0,Math.min(999999,Math.floor(+iw.value||0)));
+   if(!TRM.g.size&&!gc&&!TRM.w.size&&!wc)return toast('Elige algo para dar o pedir');if(S.trp.length>=12)return toast('Tienes muchos pendientes; quita alguno');
+   const p={id:trId(),role:'A',st:'offer',g:[...TRM.g],gc,w:[...TRM.w],wc,ts:Date.now(),peer:''};
+   if(!trCv({k:'o',i:p.id,f:S.pf.id,n:nm,g:p.g,gc,w:p.w,wc,ts:p.ts}))return toast('Demasiadas cosas en una oferta');S.trp.push(p);sv();trUI('qr',{p})},'b big'),trBtn('VOLVER',()=>trUI('home')))}
+ else if(v=='qr'){const p=a.p,kind=p.role=='A'?(p.st=='done'?'c':'o'):'a',z=trSides(p);
+  const o=kind=='o'?{k:'o',i:p.id,f:S.pf.id,n:nm,g:p.g,gc:p.gc,w:p.w,wc:p.wc,ts:p.ts}:kind=='a'?{k:'a',i:p.id,f:S.pf.id,n:nm}:{k:'c',i:p.id};
+  b.append(MK('h3',null,kind=='o'?'Tu oferta':kind=='a'?'Aceptaste la oferta':'¡Listo de tu lado!'));
+  b.append(MK('p','sub','Das: '+trLine(z.dg,z.dc)+' · Recibes: '+trLine(z.rg,z.rc)));
+  const cv=trCv(o);if(cv)b.append(cv);else b.append(MK('p','sub','No pude dibujar el QR.'));
+  b.append(MK('p','sub',kind=='o'?'Pídele a tu amigo que escanee este QR con SON PLAYER (⇄ TRADEO → ESCANEAR). Luego escanea tú su QR de respuesta.':kind=='a'?'Muéstrale este QR a '+(p.peer||'tu amigo')+'. Él lo escanea, confirma, y te muestra un último QR que debes escanear para recibir lo tuyo.':'Tu amigo debe escanear este QR para recibir lo suyo. Si no lo hace ahora, lo puedes volver a mostrar desde Pendientes.'),trBtn('LISTO',()=>trUI('home'),'b big'))}
+ else if(v=='review'||v=='conf'){const j=a.j,p=a.p,rev=v=='review';
+  const give=rev?{g:j.w,c:j.wc}:{g:p.g,c:p.gc},get=rev?{g:j.g,c:j.gc}:{g:p.w,c:p.wc},who=rev?j.n:a.n;
+  b.append(MK('h3',null,rev?'Oferta de '+who:who+' aceptó tu oferta'));b.append(MK('p','sub','Das: '+trLine(give.g,give.c)));b.append(MK('p','sub','Recibes: '+trLine(get.g,get.c)));
+  if(a.why){const w=MK('p','sub','⚠ '+a.why);w.style.fontWeight='700';b.append(w,trBtn('VOLVER',()=>trUI('home')))}
+  else if(rev)b.append(trBtn('ACEPTAR',()=>{const q={id:j.id,role:'B',st:'acc',g:j.g,gc:j.gc,w:j.w,wc:j.wc,ts:j.ts,peer:j.n};S.trp.push(q);sv();trUI('qr',{p:q})},'b big'),trBtn('RECHAZAR',()=>$('#tr').hidden=true));
+  else b.append(trBtn('CONFIRMAR CAMBIO',()=>{trApply(p.g,p.gc,p.w,p.wc);p.st='done';S.trd.push(p.id);sv();trUI('qr',{p})},'b big'),trBtn('CANCELAR',()=>$('#tr').hidden=true))}
+ else{b.append(MK('h3',null,a.t),MK('p','sub',a.m),trBtn('VOLVER',()=>trUI('home')))}}
+function trScan(raw){let j;try{j=JSON.parse(raw.slice(6))}catch(e){return toast('QR de tradeo dañado')}
+ if(!j||typeof j.i!='string'||j.i.length>24)return toast('QR de tradeo inválido');
+ const sa=x=>Array.isArray(x)?x.slice(0,6).filter(y=>typeof y=='string'&&y.length<=40):[],ni=x=>Math.max(0,Math.min(999999,Math.floor(+x||0)));$('#tr').hidden=false;
+ if(j.k=='o'){if(j.f==S.pf.id)return trMsg('Esa oferta es tuya','Pídele a tu amigo que la escanee.');
+  if(S.trd.includes(j.i)||S.trp.some(p=>p.id==j.i))return trMsg('Oferta ya usada','Este QR ya se usó o ya lo aceptaste.');
+  if(!(Date.now()-j.ts<TR_TTL))return trMsg('Oferta vencida','Pídele a tu amigo que genere otra.');
+  const o={id:j.i,n:String(j.n||'Alguien').slice(0,20),ts:+j.ts,g:sa(j.g),gc:ni(j.gc),w:sa(j.w),wc:ni(j.wc)};trUI('review',{j:o,why:trCheck(o.w,o.wc,o.g,o.gc)})}
+ else if(j.k=='a'){const p=S.trp.find(x=>x.id==j.i&&x.role=='A'&&x.st=='offer');
+  if(!p)return S.trd.includes(j.i)?trMsg('Ya completado','Ese cambio ya se hizo.'):trMsg('No encontré tu oferta','Esa respuesta no corresponde a ninguna oferta tuya pendiente.');
+  trUI('conf',{p,n:String(j.n||'Tu amigo').slice(0,20),why:trCheck(p.g,p.gc,p.w,p.wc)})}
+ else if(j.k=='c'){const p=S.trp.find(x=>x.id==j.i&&x.role=='B'&&x.st=='acc');
+  if(!p)return S.trd.includes(j.i)?trMsg('Ya completado','Ese cambio ya se hizo.'):trMsg('No encontré ese cambio','Ese QR no corresponde a un cambio que hayas aceptado.');
+  const why=trCheck(p.w,p.wc,p.g,p.gc);if(why)return trMsg('No se pudo completar',why);
+  trApply(p.w,p.wc,p.g,p.gc);S.trp=S.trp.filter(x=>x!==p);S.trd.push(p.id);sv();trMsg('¡Tradeo completo!','Recibiste: '+trLine(p.g,p.gc)+'. Diste: '+trLine(p.w,p.wc)+'.')}
+ else trMsg('QR no válido','No entendí ese QR de tradeo.')}
+$('#tr_x').onclick=()=>$('#tr').hidden=true;$('#tr').onclick=e=>{if(e.target==e.currentTarget)e.currentTarget.hidden=true};
+const VER='2.0.0';$('#lp').onclick=openSearch;$('#qx').onclick=closeSearch;$('#q').oninput=()=>list();$('#ver').textContent='SON PLAYER · versión '+VER;
 let IP,REG;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;$('#inst').hidden=false});
 $('#inst').onclick=async()=>{if(!IP)return;IP.prompt();try{await IP.userChoice}catch(e){}IP=null;$('#inst').hidden=true};
 addEventListener('appinstalled',()=>$('#inst').hidden=true);
